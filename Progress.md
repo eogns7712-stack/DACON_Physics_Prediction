@@ -32,9 +32,9 @@
 
 ```
 dacon/
-├── PLAN.md                              # 전략 계획서
-├── PROGRESS.md                          # 이 문서
-├── data/open (1)/                       # 데이터
+├── PLAN.md                              # 계획서
+├── Progress.md                          # 이 문서
+├── USE_CODE/                            # 사용한 코드
 ├── experiments/
 │   ├── 
 │   ├── 
