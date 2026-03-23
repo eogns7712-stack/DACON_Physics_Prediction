@@ -2,31 +2,39 @@
 
 ## 실험 요약
 
-| 실험 | 모델 | 방식 | CV LogLoss | Dacon 점수 |
+| 실험 | 모델 | 방식 |  Dacon 점수 |
 |------|------|------|-----------|-----------|
-| test1 | resnet18 | 멀티뷰 front+top | | 2.1468303616 |
-| test2 | resnet18 | 
+| test1 | resnet18 | 단일 front | 2.1468303616 |
+| test2 | EfficientNet-B0 | 멀티뷰 front + top + TTA + bestmodelLoad | 0.6877109217 |
+| test3 | EfficientNet-B0 | test2 + 대회제공 데이터 1000 + 생성데이터 1000 (총2000) | 0.4780543027 |
+| test4 | EfficientNet-B0 | 단일 front | 0.5561030947 (감소) |
+| test5 | EfficientNet-B0 | test2 + weight_decay=1e-4 → 1e-2, 데이터 증강(Augmentation) 강화, CFG 수정: "LEARNING_RATE": 1e-4 → 5e-5 또는 3e-5, "DROPOUT": 0.3 → 0.6 | 0.4248637027	 |
+| test6 | EfficientNet-B0 | test5 + 대회제공 데이터 1000 + 생성데이터 6000 (총 7000) | 0.5862546715(감소) |
+| test7 | EfficientNet-B3 + GeM pooling | test2 + 5-Fold | 0.2209596029 |
+| test8 | convnext_small.fb_in22k_ft_in1k | test7 + softmax + 대회제공 데이터 1000 + 생성데이터 1000 (총2000) | 0.9079523167 |
+| test9 | convnext_small.fb_in22k_ft_in1k | test7 + softmax + 데이터증강 + 대회제공 데이터 1000 + epoch15 | 0.05762801 |
+| test10 | convnext_small.fb_in22k_ft_in1k | test9 + dev가중학습 + fold 성능기반 weighted ensemble | 0.0441534571 |
 
-- 1등 점수: 0.01062
-- **현재 최고: exp012 (Dacon 0.0400)**
-- 각 실험의 상세 기록은 `experiments/exp00X/config.md` 참조.
+
+
+
 
 ---
 
 ## 핵심 인사이트
 
-1. **Backbone이 가장 큰 영향**: ResNet50 → ConvNeXt-Small로 LogLoss 70% 개선
+1. **Backbone이 가장 큰 영향**: ResNet → EfficientNet → ConvNeXt-Small
 2. **강한 Augmentation 필수**: 도메인 갭(고정→무작위 환경) 대응에 효과적
 3. **Multi-View는 단순 결합으로는 역효과**: shared backbone + concat은 오히려 성능 하락
 4. **Label Smoothing 효과적**: 경계 케이스에 대한 과도한 확신 방지
 5. **Overfitting 주의**: 데이터 1,000개로 적어서 정규화 필수
-6. **K-Fold 앙상블이 큰 효과**: 단일 모델 0.1239 → 5-Fold 0.0522 (58% 개선)
 7. **큰 모델/해상도가 항상 좋진 않음**: ConvNeXt-Base(0.1963), 384px(0.0622) 모두 Small 224보다 나쁨
 8. **다중 아키텍처 앙상블은 성능 차이가 크면 역효과**: EfficientNet(0.0767)을 섞으면 오히려 하락
 9. **듀얼 뷰(front+top)가 효과적**: side-by-side로 붙이면 단일 backbone으로 두 뷰 관계 학습 가능
 10. **Pseudo-Labeling으로 도메인 갭 해결**: test 데이터 847개를 가짜 라벨로 추가 → 1,100→1,947 (77% 증가)
 11. **Temperature Scaling이 LogLoss에 큰 효과**: 확률 보정만으로 Dacon 점수 대폭 개선
 12. **CV와 Dacon 점수 사이에 갭 존재**: CV 0.0472 vs Dacon 0.0400 — 도메인 갭 줄이면 실제 점수가 더 좋을 수 있음
+13. **대회에서 제공한 데이터와 같은환경을 알 수 없어 생성데이터의 질이 낮음**: 생성데이터를 추가하는게 좋은결과로 이어지는것은 아님
 
 ## 프로젝트 구조
 
