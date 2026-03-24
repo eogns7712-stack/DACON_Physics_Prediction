@@ -10,13 +10,13 @@ import shutil
 # ==========================================
 # --- 1. 설정 (CFG) ---
 # ==========================================
-IMG_SIZE = 224
+IMG_SIZE = 384
 SEED = 42
 np.random.seed(SEED)
 
-NUM_SAMPLES = 5000  # 1차 목표를 위해 충분한 양 설정
+NUM_SAMPLES = 100  # 1차 목표를 위해 충분한 양 설정
 OUTPUT_DIR = os.path.join(os.getcwd(), "newLabel_Dataset")
-BLOCK_SIZE = 0.1
+BLOCK_SIZE = 0.2
 BLOCK_MASS = 0.5
 THRESHOLD_DIST = 0.015
 
@@ -33,11 +33,16 @@ def create_block(pos, color):
     half_extents = [BLOCK_SIZE/2, BLOCK_SIZE/2, BLOCK_SIZE/2]
     col_shape = pb.createCollisionShape(pb.GEOM_BOX, halfExtents=half_extents)
     vis_shape = pb.createVisualShape(pb.GEOM_BOX, halfExtents=half_extents, rgbaColor=color)
+    rand_yaw = np.random.uniform(-0.02, 0.02) 
+    orn = pb.getQuaternionFromEuler([0, 0, rand_yaw])
+    
     block_id = pb.createMultiBody(baseMass=BLOCK_MASS, 
                                   baseCollisionShapeIndex=col_shape, 
                                   baseVisualShapeIndex=vis_shape, 
-                                  basePosition=pos)
-    pb.changeDynamics(block_id, -1, lateralFriction=1.0, restitution=0.1)
+                                  basePosition=pos,
+                                  baseOrientation=orn) # 회전 적용
+    pb.changeVisualShape(block_id, -1, specularColor=[1.0, 1.0, 1.0])
+    pb.changeDynamics(block_id, -1, lateralFriction=1.0, restitution=0.1) # 마찰력 소폭 하향(기존 1.0)
     return block_id
 
 def render_camera_with_ranges(cam_pos, tgt_pos, fov, width=IMG_SIZE, height=IMG_SIZE):
@@ -54,17 +59,23 @@ def render_camera_with_ranges(cam_pos, tgt_pos, fov, width=IMG_SIZE, height=IMG_
 def generate_structure_coords(structure_type, block_size):
     """구조별 좌표 생성 로직"""
     coords = []
-    margin = 0.001
+    margin = 0.011
     # 블록 배치 시 기준이 되는 단위 (블록 크기 + 간격)
     unit = block_size + margin
     
     if structure_type == 'tower':
-        h = np.random.randint(8, 15)
+        h = np.random.randint(8, 15) # 높이를 조금 더 상향
+        curr_x, curr_y = 0, 0
+        drift_limit = 0.015 # 층마다 어긋날 수 있는 최대치
+        
         for z in range(h): 
-            coords.append((0, 0, z * block_size + block_size/2))
+            # 위로 갈수록 누적되는 오차 추가
+            curr_x += np.random.uniform(-drift_limit, drift_limit)
+            curr_y += np.random.uniform(-drift_limit, drift_limit)
+            coords.append((curr_x, curr_y, z * block_size + block_size/2))
     
     elif structure_type == 'pyramid':
-        levels = np.random.randint(3, 7)
+        levels = np.random.randint(4, 8)
         for z in range(levels):
             w = levels - z
             # unit(간격 포함)을 사용하여 층별 오프셋 계산
@@ -77,7 +88,7 @@ def generate_structure_coords(structure_type, block_size):
                     coords.append((round(cx, 4), round(cy, 4), round(cz, 4)))
 
     elif structure_type == 'overhang': 
-        height = np.random.randint(6, 11)
+        height = np.random.randint(8, 12)
         lean_factor = np.random.uniform(0.2, 0.4) 
         for z in range(height):
             shift_x = z * (block_size * lean_factor)
@@ -85,7 +96,7 @@ def generate_structure_coords(structure_type, block_size):
             
     elif structure_type == 'wall':
         width = np.random.randint(3, 8)
-        height = np.random.randint(3, 13)
+        height = np.random.randint(8, 14)
         for x in range(width):
             for z in range(height):
                 # x축 간격에 unit 적용
@@ -95,7 +106,7 @@ def generate_structure_coords(structure_type, block_size):
 
     elif structure_type == 'grid_tower':
         grid_size = np.random.choice([3, 4])
-        height = np.random.randint(6, 12)
+        height = np.random.randint(8, 12)
         
         for z in range(height):
             for x in range(grid_size):
@@ -107,7 +118,7 @@ def generate_structure_coords(structure_type, block_size):
                     coords.append((cx, cy, cz))
 
     elif structure_type == 'spire': # 스파이어형 스커트 구조
-        H_total = np.random.randint(8, 14)
+        H_total = np.random.randint(9, 14)
         num_stages = np.random.randint(2, 4)
         widths = [5, 3, 1] if num_stages == 3 else [3, 1]
 
@@ -117,7 +128,7 @@ def generate_structure_coords(structure_type, block_size):
             h3 = H_total - h1 - h2
             stage_heights = [h1, h2, h3]
         else:
-            h1 = np.random.randint(3, 6)
+            h1 = np.random.randint(3, 5)
             h3 = H_total - h1
             stage_heights = [h1, h3]
 
@@ -125,7 +136,6 @@ def generate_structure_coords(structure_type, block_size):
         for stage, w in enumerate(widths):
             num_layers = stage_heights[stage]
             # 상단 스파이어 전용 추가 노이즈 판정
-            use_macro_noise = (stage == len(widths)-1)
 
             for l in range(num_layers):
                 offset = (widths[0] - w) * block_size / 2.0
@@ -135,10 +145,11 @@ def generate_structure_coords(structure_type, block_size):
                         cy = (y * block_size) + offset - (widths[0] * block_size / 2.0) + (block_size / 2.0)
                         
                         # 스파이어 상단부 전용 추가 흔들림 (기존 수치 유지)
-                        if use_macro_noise and H_total > 10:
-                            cx += np.random.uniform(-0.02, 0.02)
-                            cy += np.random.uniform(-0.02, 0.02)
-
+                        if w == 1:
+                            drift_x = np.random.uniform(-0.03, 0.03)
+                            drift_y = np.random.uniform(-0.03, 0.03)
+                            cx += drift_x
+                            cy += drift_y
                         coords.append((cx, cy, current_layer * block_size + (block_size / 2.0)))
                 current_layer += 1
                 
@@ -148,7 +159,7 @@ def generate_structure_coords(structure_type, block_size):
     
     # 미세 노이즈 (생성 시 좌표가 완전히 겹치는 것을 방지)
     # margin보다 작은 노이즈를 주어 간격 효과를 유지합니다.
-    noise_level = 0.0009
+    noise_level = margin * 0.8
     return [
         (
             c[0] + np.random.uniform(-noise_level, noise_level), 
@@ -156,13 +167,75 @@ def generate_structure_coords(structure_type, block_size):
             c[2]
         ) for c in coords
     ]
+    
+def render_camera_with_ranges(cam_x_range, cam_y_range, cam_z_range,
+                              tgt_x_range, tgt_y_range, tgt_z_range,
+                              fov_range, width=224, height=224):
+    """지정된 [최소값, 최대값] 범위 내에서 무작위로 카메라 파라미터를 하나 뽑아 렌더링합니다."""
+    
+    # 1. 카메라 위치 (X, Y, Z 범위)
+    cam_x = np.random.uniform(cam_x_range[0], cam_x_range[1])
+    cam_y = np.random.uniform(cam_y_range[0], cam_y_range[1])
+    cam_z = np.random.uniform(cam_z_range[0], cam_z_range[1])
+    
+    # 2. 타겟 위치 (카메라가 바라보는 중심점)
+    tgt_x = np.random.uniform(tgt_x_range[0], tgt_x_range[1])
+    tgt_y = np.random.uniform(tgt_y_range[0], tgt_y_range[1])
+    tgt_z = np.random.uniform(tgt_z_range[0], tgt_z_range[1])
+    
+    # 3. 화각 (FOV 범위)
+    fov = np.random.uniform(fov_range[0], fov_range[1])
+    roll_offset = np.random.uniform(-0.1, 0.1)
+    
+    view_matrix = pb.computeViewMatrix(
+        cameraEyePosition=[cam_x, cam_y, cam_z],
+        cameraTargetPosition=[tgt_x, tgt_y, tgt_z],
+        cameraUpVector=[roll_offset, 0, 1]
+    )
+    
+    proj_matrix = pb.computeProjectionMatrixFOV(
+        fov=fov, aspect=width/height, nearVal=0.1, farVal=100.0
+    )
+    
+    # 광원
+    lx = np.random.uniform(4.5, 5.0) * np.random.choice([-1, 1])
+    ly = np.random.uniform(5.0, 4.5) * np.random.choice([-1, 1])
+    lz = np.random.uniform(15.0, 15.0) 
+    light_dir = [lx, ly, lz]
+
+    # [핵심] getCameraImage 옵션 강화
+    _, _, rgb, _, _ = pb.getCameraImage(
+        width, height, view_matrix, proj_matrix, 
+        renderer=pb.ER_BULLET_HARDWARE_OPENGL,
+        lightDirection=light_dir,           
+        lightColor=[1.0, 1.0, 1.0],         
+        lightDistance=30.0,                  # 너무 멀면 그림자가 흐려짐
+        lightAmbientCoeff=0.4,              # 환경광을 낮춰야 그림자가 선명해짐
+        lightDiffuseCoeff=0.6,              
+        shadow=1,                           # 그림자 ON
+        flags=pb.ER_SEGMENTATION_MASK_OBJECT_AND_LINKINDEX # 렌더링 플래그 추가 도움
+    )
+    
+    # 1. 리스트 형태인 rgb를 numpy 배열로 변환
+    rgb_array = np.array(rgb, dtype=np.uint8) 
+    
+    # 2. (height, width, 4) 모양으로 재배열
+    rgb_array = np.reshape(rgb_array, (height, width, 4))
+    
+    # 3. RGBA에서 RGB만 추출 (마지막 채널 제외)
+    rgb_only = rgb_array[:, :, :3]
+    
+    # 4. RGB를 BGR로 변환 (OpenCV 저장용)
+    bgr_array = cv2.cvtColor(rgb_only, cv2.COLOR_RGB2BGR)
+    
+    return bgr_array
 
 # ==========================================
 # --- 3. 샘플 생성 메인 로직 ---
 # ==========================================
 
 def generate_sample(sample_idx):
-    pb.connect(pb.DIRECT)
+    pb.connect(pb.GUI)
     pb.setAdditionalSearchPath(pybullet_data.getDataPath())
     pb.setGravity(0, 0, -9.81)
     pb.loadURDF("plane.urdf")
@@ -189,29 +262,36 @@ def generate_sample(sample_idx):
     # 실제 배치된 좌표를 기반으로 메타데이터 계산
     meta = get_structure_metadata(actual_positions)
 
-    # 이미지 저장 (고정 뷰)
-    random_offset_x = np.random.uniform(-0.1, 0.1) # +-10cm 무작위 이동
-    random_offset_y = np.random.uniform(-0.1, 0.1)
+    # 3. 이미지 렌더링 및 저장 (영상 녹화 로직 제외)
+    # Top View (위에서 수직)
+    cam_x_offset = np.random.uniform(0.1, 0.2) * np.random.choice([-1, 1])
+    cam_y_offset = np.random.uniform(0.1, 0.2) * np.random.choice([-1, 1])
     
     top_img = render_camera_with_ranges(
-        cam_pos=[random_offset_x, random_offset_y, 2.5], # 비스듬한 시점 추가
-        tgt_pos=[0.0, 0.0, 0.0], 
-        fov=50
+        cam_x_range=[cam_x_offset, cam_x_offset], cam_y_range=[cam_y_offset, cam_y_offset], cam_z_range=[4.0, 4.5],
+        tgt_x_range=[0.0, 0.0], tgt_y_range=[0.0, 0.0], tgt_z_range=[0.1, 0.2],
+        fov_range=[65, 60]
     )
     
-    # Front View (입체감 있는 구도)
+    # Front View
     front_img = render_camera_with_ranges(
-        cam_pos=[0.8, -0.8, 1.6], 
-        tgt_pos=[0.0, 0.0, 0.2], 
-        fov=70
+        cam_x_range=[2.0,2.5], cam_y_range=[-2.0, -2.5], 
+        cam_z_range=[2.5, 2.5],
+        tgt_x_range=[-0.1, 0.1], tgt_y_range=[-0.1, 0.1], 
+        tgt_z_range=[0.0, 0.4],
+        fov_range=[75, 60] # 광각 화각
     )
+
     cv2.imwrite(os.path.join(folder_path, "top.png"), top_img)
     cv2.imwrite(os.path.join(folder_path, "front.png"), front_img)
 
-    initial_positions = {bid: np.array(pb.getBasePositionAndOrientation(bid)[0]) for bid in block_ids}
+    initial_positions = {}
+    for bid in block_ids:
+        pos, _ = pb.getBasePositionAndOrientation(bid)
+        initial_positions[bid] = np.array(pos)
     
     # 물리 시뮬레이션 (불안정성 점수 측정)
-    for _ in range(240 * 4): pb.stepSimulation()
+    for _ in range(240 * 3): pb.stepSimulation()
     
     is_unstable = 0
     max_dist = 0
@@ -297,7 +377,8 @@ if __name__ == "__main__":
         "total_blocks",         # 3. 블록 총 개수
         "max_height",           # 4. 최대 높이
         "l0_bounding_area",     # 5. 0층 가두리 면적
-        "level_counts"          # 6. 층별 블록 분포
+        "level_counts",          # 6. 층별 블록 분포
+        "label"
     ]
 
     # 실제 df에서 해당 컬럼만 추출
