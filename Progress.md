@@ -12,10 +12,11 @@
 | exp06 | EfficientNet-B0 | test5 + 대회제공 데이터 1000 + 생성데이터 6000 (총 7000) | 0.5862546715(감소) |
 | exp07 | EfficientNet-B3 + GeM pooling | test2 + 5-Fold | 0.2209596029 |
 | exp08 | convnext_small.fb_in22k_ft_in1k | test7 + softmax + 대회제공 데이터 1000 + 생성데이터 1000 (총2000) | 0.9079523167 |
-| exp09 | convnext_small.fb_in22k_ft_in1k | test7 + softmax + 데이터증강 + 대회제공 데이터 1000 + epoch15 | 0.05762801 |
+| exp09 | convnext_small.fb_in22k_ft_in1k | test7 + softmax + 데이터증강 강화 + 대회제공 데이터 1000 + epoch15 | 0.05762801 |
 | exp10 | convnext_small.fb_in22k_ft_in1k | test9 + dev가중학습 + fold 성능기반 weighted ensemble | 0.0441534571 |
-| exp11 | convnext_small.fb_in22k_ft_in1k | test10 + fusion 강화 |  |
-| exp12 | convnext_small.fb_in22k_ft_in1k | test11 + Feature 정규화 후 fusion + Temperature Scaling | |
+| exp11 | convnext_small.fb_in22k_ft_in1k | text10 + 데이터증강 완화 + 해상도 224 → 384 + dev 데이터 가중(WeightedRandomSampler) + 단일 확률 예측 + BCEWithLogitsLoss() | 0.0220941904(현 최고점) |
+| exp12 | convnext_small.fb_in22k_ft_in1k | test11 + fusion 강화 |  |
+| exp13 | convnext_small.fb_in22k_ft_in1k | test12 + Feature 정규화 후 fusion + Temperature Scaling | |
 
 
 
