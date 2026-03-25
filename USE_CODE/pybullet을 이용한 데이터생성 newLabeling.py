@@ -4,7 +4,6 @@ import numpy as np
 import cv2
 import os
 import pandas as pd
-import json
 import shutil
 
 # ==========================================
@@ -14,10 +13,13 @@ IMG_SIZE = 384
 SEED = 42
 np.random.seed(SEED)
 
-NUM_SAMPLES = 100  # 1차 목표를 위해 충분한 양 설정
+NUM_SAMPLES = 500  # 1차 목표를 위해 충분한 양 설정
 OUTPUT_DIR = os.path.join(os.getcwd(), "newLabel_Dataset")
-BLOCK_SIZE = 0.2
-BLOCK_MASS = 0.5
+BLOCK_X = 0.2    # 가로(x)
+BLOCK_Y = 0.2    # 세로(y)
+BLOCK_Z = 0.15  # 높이(z)
+
+BLOCK_MASS = 0.3
 THRESHOLD_DIST = 0.015
 
 # ==========================================
@@ -30,7 +32,7 @@ def setup_directories():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 def create_block(pos, color):
-    half_extents = [BLOCK_SIZE/2, BLOCK_SIZE/2, BLOCK_SIZE/2]
+    half_extents = [BLOCK_X/2, BLOCK_Y/2, BLOCK_Z/2]
     col_shape = pb.createCollisionShape(pb.GEOM_BOX, halfExtents=half_extents)
     vis_shape = pb.createVisualShape(pb.GEOM_BOX, halfExtents=half_extents, rgbaColor=color)
     rand_yaw = np.random.uniform(-0.02, 0.02) 
@@ -41,8 +43,10 @@ def create_block(pos, color):
                                   baseVisualShapeIndex=vis_shape, 
                                   basePosition=pos,
                                   baseOrientation=orn) # 회전 적용
-    pb.changeVisualShape(block_id, -1, specularColor=[1.0, 1.0, 1.0])
-    pb.changeDynamics(block_id, -1, lateralFriction=1.0, restitution=0.1) # 마찰력 소폭 하향(기존 1.0)
+    pb.changeVisualShape(block_id, -1, 
+                         specularColor=[0, 0, 0], 
+                         rgbaColor=color)
+    pb.changeDynamics(block_id, -1, lateralFriction=0.65, restitution=0.02) # 마찰력, 탄성계수
     return block_id
 
 def render_camera_with_ranges(cam_pos, tgt_pos, fov, width=IMG_SIZE, height=IMG_SIZE):
@@ -56,121 +60,140 @@ def render_camera_with_ranges(cam_pos, tgt_pos, fov, width=IMG_SIZE, height=IMG_
     bgr_array = cv2.cvtColor(rgb_array[:, :, :3], cv2.COLOR_RGB2BGR)
     return bgr_array
 
-def generate_structure_coords(structure_type, block_size):
+def generate_structure_coords(structure_type):
     """구조별 좌표 생성 로직"""
     coords = []
-    margin = 0.011
+    margin = 0.015
     # 블록 배치 시 기준이 되는 단위 (블록 크기 + 간격)
-    unit = block_size + margin
+    unit_w = BLOCK_X + margin
+    unit_h = BLOCK_Z  # 높이는 층간 유격을 최소화해야 안정적임
     
     if structure_type == 'tower':
-        h = np.random.randint(8, 15) # 높이를 조금 더 상향
+        h = np.random.randint(9, 16)
         curr_x, curr_y = 0, 0
-        drift_limit = 0.015 # 층마다 어긋날 수 있는 최대치
-        
+        drift_limit = 0.01
         for z in range(h): 
-            # 위로 갈수록 누적되는 오차 추가
             curr_x += np.random.uniform(-drift_limit, drift_limit)
             curr_y += np.random.uniform(-drift_limit, drift_limit)
-            coords.append((curr_x, curr_y, z * block_size + block_size/2))
-    
+            coords.append((curr_x, curr_y, z * unit_h + BLOCK_Z/2))
+
     elif structure_type == 'pyramid':
-        levels = np.random.randint(4, 8)
+        levels = np.random.randint(5, 8)
         for z in range(levels):
             w = levels - z
-            # unit(간격 포함)을 사용하여 층별 오프셋 계산
-            off = (levels - w) * unit / 2
+            off = (levels - w) * unit_w / 2
             for x in range(w):
                 for y in range(w):
-                    cx = x * unit + off - (levels * unit / 2)
-                    cy = y * unit + off - (levels * unit / 2)
-                    cz = z * block_size + (block_size / 2)
-                    coords.append((round(cx, 4), round(cy, 4), round(cz, 4)))
+                    cx = x * unit_w + off - (levels * unit_w / 2)
+                    cy = y * unit_w + off - (levels * unit_w / 2)
+                    cz = z * unit_h + (BLOCK_Z / 2)
+                    coords.append((cx, cy, cz))
 
     elif structure_type == 'overhang': 
         height = np.random.randint(8, 12)
-        lean_factor = np.random.uniform(0.2, 0.4) 
+        # 너비(BLOCK_X)를 기준으로 기울기 비율 설정
+        lean_factor = np.random.uniform(0.2, 0.35) 
         for z in range(height):
-            shift_x = z * (block_size * lean_factor)
-            coords.append((shift_x, 0, z * block_size + block_size/2))
+            shift_x = z * (BLOCK_X * lean_factor)
+            coords.append((shift_x, 0, z * unit_h + BLOCK_Z/2))
             
     elif structure_type == 'wall':
-        width = np.random.randint(3, 8)
-        height = np.random.randint(8, 14)
+        width = np.random.randint(4, 7)
+        height = np.random.randint(8, 15)
         for x in range(width):
             for z in range(height):
-                # x축 간격에 unit 적용
-                cx = x * unit - (width * unit / 2) + (unit / 2)
-                cz = z * block_size + (block_size / 2)
+                cx = x * unit_w - (width * unit_w / 2) + (unit_w / 2)
+                cz = z * unit_h + (BLOCK_Z / 2)
                 coords.append((cx, 0, cz))
 
     elif structure_type == 'grid_tower':
-        grid_size = np.random.choice([3, 4])
+        grid_size = np.random.choice([2, 3, 4])
         height = np.random.randint(8, 12)
-        
         for z in range(height):
             for x in range(grid_size):
                 for y in range(grid_size):
-                    # 간격을 0.001에서 0.002로 아주 살짝 더 벌려 끼임 방지
-                    cx = (x * unit) - (grid_size * unit / 2) + (unit / 2)
-                    cy = (y * unit) - (grid_size * unit / 2) + (unit / 2)
-                    cz = z * block_size + (block_size / 2)
+                    cx = (x * unit_w) - (grid_size * unit_w / 2) + (unit_w / 2)
+                    cy = (y * unit_w) - (grid_size * unit_w / 2) + (unit_w / 2)
+                    cz = z * unit_h + (BLOCK_Z / 2)
                     coords.append((cx, cy, cz))
 
-    elif structure_type == 'spire': # 스파이어형 스커트 구조
-        H_total = np.random.randint(9, 14)
+    elif structure_type == 'spire':
+        # 1. 전체 높이 및 단계 설정 (BLOCK_Z 기준)
+        H_total = np.random.randint(9, 16)
         num_stages = np.random.randint(2, 4)
+        # 단계별 너비 (5x5 -> 3x3 -> 1x1 또는 3x3 -> 1x1)
         widths = [5, 3, 1] if num_stages == 3 else [3, 1]
 
+        # 2. 단계별 층수 분배
         if num_stages == 3:
             h1 = np.random.randint(2, 4)
             h2 = np.random.randint(2, 4)
-            h3 = H_total - h1 - h2
+            h3 = max(1, H_total - h1 - h2) # 최소 1층 보장
             stage_heights = [h1, h2, h3]
         else:
-            h1 = np.random.randint(3, 5)
-            h3 = H_total - h1
+            h1 = np.random.randint(3, 6)
+            h3 = max(1, H_total - h1)
             stage_heights = [h1, h3]
 
         current_layer = 0
         for stage, w in enumerate(widths):
             num_layers = stage_heights[stage]
-            # 상단 스파이어 전용 추가 노이즈 판정
+            # 상단 1x1 스파이어인지 확인 (흔들림 노이즈용)
+            is_top_spire = (w == 1)
 
             for l in range(num_layers):
-                offset = (widths[0] - w) * block_size / 2.0
+                # 너비 차이에 따른 오프셋 계산 (전체 중심을 0,0으로 맞춤)
+                # widths[0]는 가장 밑단(가장 넓은 층)의 너비
                 for x in range(w):
                     for y in range(w):
-                        cx = (x * block_size) + offset - (widths[0] * block_size / 2.0) + (block_size / 2.0)
-                        cy = (y * block_size) + offset - (widths[0] * block_size / 2.0) + (block_size / 2.0)
+                        # (x - (w-1)/2)를 통해 해당 층의 로컬 중심을 0으로 만든 뒤 배치
+                        cx = (x - (w - 1) / 2.0) * unit_w
+                        cy = (y - (w - 1) / 2.0) * unit_w
+                        cz = current_layer * unit_h + (BLOCK_Z / 2.0)
                         
-                        # 스파이어 상단부 전용 추가 흔들림 (기존 수치 유지)
-                        if w == 1:
-                            drift_x = np.random.uniform(-0.03, 0.03)
-                            drift_y = np.random.uniform(-0.03, 0.03)
-                            cx += drift_x
-                            cy += drift_y
-                        coords.append((cx, cy, current_layer * block_size + (block_size / 2.0)))
+                        # 상단 1x1 부분에만 추가적인 미세 흔들림 부여 (물리적 현실감)
+                        if is_top_spire and H_total > 10:
+                            cx += np.random.uniform(-0.02, 0.02)
+                            cy += np.random.uniform(-0.02, 0.02)
+
+                        coords.append((cx, cy, cz))
                 current_layer += 1
                 
-    else: 
+    elif structure_type == 'precarious_stair':
+        # 1. 아슬아슬한 계단 (층마다 블록 절반이 공중에 떠 있음)
+        h = np.random.randint(6, 14)
+        # 블록 너비의 40~45%만큼 옆으로 밀어서 배치 (50%가 넘으면 바로 추락)
+        shift_ratio = np.random.uniform(0.42, 0.46) 
+        for z in range(h):
+            cx = z * (BLOCK_X * shift_ratio)
+            coords.append((cx, 0, z * unit_h + BLOCK_Z/2))
+
+    elif structure_type == 'zigzag_tower':
+        # 3. 지그재그 타워 (좌우로 번갈아가며 쏠리는 타워)
+        h = np.random.randint(8, 12)
+        zigzag_offset_x = BLOCK_X * 0.25 # 블록 너비의 15%씩 왔다갔다
+        for z in range(h):
+            cx = zigzag_offset_x if z % 2 == 0 else -zigzag_offset_x
+            coords.append((cx, 0, z * unit_h + BLOCK_Z/2))
+            
+    else: # Default tower
         for z in range(6): 
-            coords.append((np.random.uniform(-0.01, 0.01), 0, z * block_size + block_size/2))
-    
+            coords.append((0, 0, z * unit_h + BLOCK_Z/2))
+            
     # 미세 노이즈 (생성 시 좌표가 완전히 겹치는 것을 방지)
     # margin보다 작은 노이즈를 주어 간격 효과를 유지합니다.
-    noise_level = margin * 0.8
+    noise_level = margin * 0.95
     return [
         (
             c[0] + np.random.uniform(-noise_level, noise_level), 
             c[1] + np.random.uniform(-noise_level, noise_level), 
             c[2]
         ) for c in coords
-    ]
+    ]    
     
 def render_camera_with_ranges(cam_x_range, cam_y_range, cam_z_range,
                               tgt_x_range, tgt_y_range, tgt_z_range,
-                              fov_range, width=224, height=224):
+                              fov_range, width=384, height=384):
     """지정된 [최소값, 최대값] 범위 내에서 무작위로 카메라 파라미터를 하나 뽑아 렌더링합니다."""
     
     # 1. 카메라 위치 (X, Y, Z 범위)
@@ -208,10 +231,11 @@ def render_camera_with_ranges(cam_x_range, cam_y_range, cam_z_range,
         width, height, view_matrix, proj_matrix, 
         renderer=pb.ER_BULLET_HARDWARE_OPENGL,
         lightDirection=light_dir,           
-        lightColor=[1.0, 1.0, 1.0],         
-        lightDistance=30.0,                  # 너무 멀면 그림자가 흐려짐
-        lightAmbientCoeff=0.4,              # 환경광을 낮춰야 그림자가 선명해짐
-        lightDiffuseCoeff=0.6,              
+        lightColor=[1.0, 1.0, 1.0],         # 백색광
+        lightDistance=1000.0,                 # 너무 멀면 그림자가 흐려짐
+        lightAmbientCoeff=0.1,              # 환경광을 낮춰야 그림자가 선명해짐
+        lightDiffuseCoeff=0.1,              
+        lightSpecularCoeff=0.0,             # [추가] 반사광 계수를 0으로 설정하여 '쨍한' 반사 제거
         shadow=1,                           # 그림자 ON
         flags=pb.ER_SEGMENTATION_MASK_OBJECT_AND_LINKINDEX # 렌더링 플래그 추가 도움
     )
@@ -244,9 +268,12 @@ def generate_sample(sample_idx):
     os.makedirs(folder_path, exist_ok=True)
     
     # 구조 생성
-    st_types = ['pyramid', 'tower', 'grid_tower', 'overhang', 'wall', 'spire']
+    st_types = [
+        'pyramid', 'tower', 'grid_tower', 'overhang', 'wall', 'spire',
+        'precarious_stair', 'zigzag_tower' 
+    ]
     chosen = np.random.choice(st_types)
-    positions = generate_structure_coords(chosen, BLOCK_SIZE)
+    positions = generate_structure_coords(chosen)
     meta = get_structure_metadata(positions)
 
     # 블록 배치
@@ -320,37 +347,36 @@ def generate_sample(sample_idx):
 # ==========================================
 
 def get_structure_metadata(block_positions):
+    if len(block_positions) == 0:
+        return {"total_blocks": 0, "max_height": 0, "l0_bounding_area": 0, "level_counts": [], "label": "stable"}
+        
     pos_np = np.array(block_positions)
-    half = BLOCK_SIZE / 2  # 0.05
-
-    # 1. 층별 인덱스 생성
-    z_indices = np.round((pos_np[:, 2] - half) / BLOCK_SIZE).astype(int)
+    
+    # 1. 층별 인덱스 생성 (BLOCK_Z 기준)
+    # 기존 코드의 'half', 'BLOCK_SIZE' 중복 및 미정의 오류 수정
+    z_indices = np.round((pos_np[:, 2] - (BLOCK_Z / 2)) / BLOCK_Z).astype(int)
     unique_levels = np.sort(np.unique(z_indices))
 
     # 2. 0층 가두리 면적 계산 (Bounding Area)
     l0_mask = z_indices == 0
     l0_pos = pos_np[l0_mask]
-
+    
     if len(l0_pos) > 0:
-        min_x = round(float(np.min(l0_pos[:, 0]) - half), 3)
-        max_x = round(float(np.max(l0_pos[:, 0]) + half), 3)
-        min_y = round(float(np.min(l0_pos[:, 1]) - half), 3)
-        max_y = round(float(np.max(l0_pos[:, 1]) + half), 3)
-        l0_bounding_area = round((max_x - min_x) * (max_y - min_y), 4)
-    else:
-        l0_bounding_area = 0.0
+        # 블록의 중심좌표에서 half_extent만큼 확장하여 실제 점유 면적 계산
+        min_x, max_x = np.min(l0_pos[:, 0]) - BLOCK_X/2, np.max(l0_pos[:, 0]) + BLOCK_X/2
+        min_y, max_y = np.min(l0_pos[:, 1]) - BLOCK_Y/2, np.max(l0_pos[:, 1]) + BLOCK_Y/2
+        area = (max_x - min_x) * (max_y - min_y)
+    else: 
+        area = 0.0
 
-    # 3. 층별 블록 분포 (간소화: 숫자 리스트만 추출 가능하도록)
-    level_counts = []
-    for lv in unique_levels:
-        lv_mask = z_indices == lv
-        level_counts.append(int(np.sum(lv_mask)))
+    # 3. 층별 블록 분포 계산
+    level_counts = [int(np.sum(z_indices == lv)) for lv in unique_levels]
 
     return {
         "total_blocks": len(pos_np),
-        "max_height": round(float(np.max(pos_np[:, 2]) + half), 2),
-        "l0_bounding_area": l0_bounding_area,
-        "level_counts": level_counts  # [층별 개수 리스트]
+        "max_height": round(float(np.max(pos_np[:, 2]) + BLOCK_Z/2), 3),
+        "l0_bounding_area": round(area, 4),
+        "level_counts": level_counts
     }
 
 # ==========================================
