@@ -4,16 +4,18 @@
 
 | 실험 | 모델 | 방식 |  Dacon 점수 |
 |------|------|------|-----------|
-| test1 | resnet18 | 단일 front | 2.1468303616 |
-| test2 | EfficientNet-B0 | 멀티뷰 front + top + TTA + bestmodelLoad | 0.6877109217 |
-| test3 | EfficientNet-B0 | test2 + 대회제공 데이터 1000 + 생성데이터 1000 (총2000) | 0.4780543027 |
-| test4 | EfficientNet-B0 | 단일 front | 0.5561030947 (감소) |
-| test5 | EfficientNet-B0 | test2 + weight_decay=1e-4 → 1e-2, 데이터 증강(Augmentation) 강화, CFG 수정: "LEARNING_RATE": 1e-4 → 5e-5 또는 3e-5, "DROPOUT": 0.3 → 0.6 | 0.4248637027	 |
-| test6 | EfficientNet-B0 | test5 + 대회제공 데이터 1000 + 생성데이터 6000 (총 7000) | 0.5862546715(감소) |
-| test7 | EfficientNet-B3 + GeM pooling | test2 + 5-Fold | 0.2209596029 |
-| test8 | convnext_small.fb_in22k_ft_in1k | test7 + softmax + 대회제공 데이터 1000 + 생성데이터 1000 (총2000) | 0.9079523167 |
-| test9 | convnext_small.fb_in22k_ft_in1k | test7 + softmax + 데이터증강 + 대회제공 데이터 1000 + epoch15 | 0.05762801 |
-| test10 | convnext_small.fb_in22k_ft_in1k | test9 + dev가중학습 + fold 성능기반 weighted ensemble | 0.0441534571 |
+| exp01 | resnet18 | 단일 front | 2.1468303616 |
+| exp02 | EfficientNet-B0 | 멀티뷰 front + top + TTA + bestmodelLoad | 0.6877109217 |
+| exp03 | EfficientNet-B0 | test2 + 대회제공 데이터 1000 + 생성데이터 1000 (총2000) | 0.4780543027 |
+| exp04 | EfficientNet-B0 | 단일 front | 0.5561030947 (감소) |
+| exp05 | EfficientNet-B0 | test2 + weight_decay=1e-4 → 1e-2, 데이터 증강(Augmentation) 강화, CFG 수정: "LEARNING_RATE": 1e-4 → 5e-5 또는 3e-5, "DROPOUT": 0.3 → 0.6 | 0.4248637027	 |
+| exp06 | EfficientNet-B0 | test5 + 대회제공 데이터 1000 + 생성데이터 6000 (총 7000) | 0.5862546715(감소) |
+| exp07 | EfficientNet-B3 + GeM pooling | test2 + 5-Fold | 0.2209596029 |
+| exp08 | convnext_small.fb_in22k_ft_in1k | test7 + softmax + 대회제공 데이터 1000 + 생성데이터 1000 (총2000) | 0.9079523167 |
+| exp09 | convnext_small.fb_in22k_ft_in1k | test7 + softmax + 데이터증강 + 대회제공 데이터 1000 + epoch15 | 0.05762801 |
+| exp10 | convnext_small.fb_in22k_ft_in1k | test9 + dev가중학습 + fold 성능기반 weighted ensemble | 0.0441534571 |
+| exp11 | convnext_small.fb_in22k_ft_in1k | test10 + fusion 강화 |  |
+| exp12 | convnext_small.fb_in22k_ft_in1k | test11 + Feature 정규화 후 fusion + Temperature Scaling | |
 
 
 
