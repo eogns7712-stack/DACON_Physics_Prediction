@@ -119,40 +119,46 @@ def generate_structure_coords(structure_type, block_size):
                     cz = z_level * block_size + (block_size / 2)
                     coords.append((cx, cy, cz))
 
-    elif structure_type == 'spire': # 스파이어형 스커트 구조
+    elif structure_type == 'spire':
+        # 1. 전체 높이 및 단계 설정 (BLOCK_Z 기준)
         H_total = np.random.randint(8, 14)
         num_stages = np.random.randint(2, 4)
+        # 단계별 너비 (5x5 -> 3x3 -> 1x1 또는 3x3 -> 1x1)
         widths = [5, 3, 1] if num_stages == 3 else [3, 1]
 
+        # 2. 단계별 층수 분배
         if num_stages == 3:
             h1 = np.random.randint(2, 4)
             h2 = np.random.randint(2, 4)
-            h3 = H_total - h1 - h2
+            h3 = max(1, H_total - h1 - h2) # 최소 1층 보장
             stage_heights = [h1, h2, h3]
         else:
             h1 = np.random.randint(3, 6)
-            h3 = H_total - h1
+            h3 = max(1, H_total - h1)
             stage_heights = [h1, h3]
 
         current_layer = 0
         for stage, w in enumerate(widths):
             num_layers = stage_heights[stage]
-            # 상단 스파이어 전용 추가 노이즈 판정
-            use_macro_noise = (stage == len(widths)-1)
+            # 상단 1x1 스파이어인지 확인 (흔들림 노이즈용)
+            is_top_spire = (w == 1)
 
             for l in range(num_layers):
-                offset = (widths[0] - w) * block_size / 2.0
+                # 너비 차이에 따른 오프셋 계산 (전체 중심을 0,0으로 맞춤)
+                # widths[0]는 가장 밑단(가장 넓은 층)의 너비
                 for x in range(w):
                     for y in range(w):
-                        cx = (x * block_size) + offset - (widths[0] * block_size / 2.0) + (block_size / 2.0)
-                        cy = (y * block_size) + offset - (widths[0] * block_size / 2.0) + (block_size / 2.0)
+                        # (x - (w-1)/2)를 통해 해당 층의 로컬 중심을 0으로 만든 뒤 배치
+                        cx = (x - (w - 1) / 2.0) * unit_w
+                        cy = (y - (w - 1) / 2.0) * unit_w
+                        cz = current_layer * unit_h + (BLOCK_Z / 2.0)
                         
-                        # 스파이어 상단부 전용 추가 흔들림 (기존 수치 유지)
-                        if use_macro_noise and H_total > 10:
-                            cx += np.random.uniform(-0.02, 0.02)
-                            cy += np.random.uniform(-0.02, 0.02)
+                        # 상단 1x1 부분에만 추가적인 미세 흔들림 부여 (물리적 현실감)
+                        if is_top_spire and H_total > 10:
+                            cx += np.random.uniform(-0.015, 0.015)
+                            cy += np.random.uniform(-0.015, 0.015)
 
-                        coords.append((cx, cy, current_layer * block_size + (block_size / 2.0)))
+                        coords.append((cx, cy, cz))
                 current_layer += 1
                     
     elif structure_type == 'tower': # 일자형 탑

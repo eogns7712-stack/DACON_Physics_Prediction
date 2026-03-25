@@ -5,6 +5,7 @@
 # 4. early stopping
 # 5. fold 성능 기록이 자동화
 # 6. 분류 방식 변경 (NUM_CLASSES = 1), 단일 확률 예측 + BCEWithLogitsLoss()
+# 7. eps 1e-15 > 1e-7
 import os
 import gc
 import cv2
@@ -256,6 +257,7 @@ def train_one_epoch(model, loader, optimizer, criterion, device, scaler):
 
         with autocast():
             outputs = model(front_img, top_img)
+            loss = criterion(outputs, targets)
 
         scaler.scale(loss).backward()
         scaler.step(optimizer)
@@ -441,7 +443,6 @@ def predict_with_loader(model, loader, device):
 
             with autocast():
                 outputs = model(front_img, top_img)
-                loss = criterion(outputs, targets)
 
             probs = torch.sigmoid(outputs.float())
             preds.extend(probs.tolist())
