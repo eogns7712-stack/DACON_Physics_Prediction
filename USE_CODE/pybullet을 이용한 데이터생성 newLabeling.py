@@ -13,14 +13,24 @@ IMG_SIZE = 384
 SEED = 42
 np.random.seed(SEED)
 
-NUM_SAMPLES = 500  # 1차 목표를 위해 충분한 양 설정
+NUM_SAMPLES = 10  # 1차 목표를 위해 충분한 양 설정
 OUTPUT_DIR = os.path.join(os.getcwd(), "newLabel_Dataset")
 BLOCK_X = 0.2    # 가로(x)
 BLOCK_Y = 0.2    # 세로(y)
 BLOCK_Z = 0.15  # 높이(z)
 
-BLOCK_MASS = 0.3
+BLOCK_MASS = 0.9
 THRESHOLD_DIST = 0.015
+
+PASTEL_COLORS = [
+    [0.58, 0.57, 0.44, 1.0],
+    [0.62, 0.46, 0.50, 1.0],
+    [0.66, 0.49, 0.44, 1.0],
+    [0.45, 0.58, 0.43, 1.0],
+    [0.51, 0.50, 0.47, 1.0],
+    [0.44, 0.47, 0.56, 1.0],
+    [0.68, 0.63, 0.53, 1.0],
+]
 
 # ==========================================
 # --- 2. 유틸리티 함수 ---
@@ -30,6 +40,17 @@ def setup_directories():
     if os.path.exists(OUTPUT_DIR):
         shutil.rmtree(OUTPUT_DIR)
     os.makedirs(OUTPUT_DIR, exist_ok=True)
+    
+def get_pastel_color():
+    base = np.random.uniform(0.4, 0.8, size=3)
+    gray_mix = np.random.uniform(0.2, 0.5)
+    pastel = base * (1 - gray_mix) + gray_mix
+    
+    # 🔥 대비 강화 (중요)
+    contrast = np.random.uniform(0.85, 1.15)
+    pastel = np.clip(pastel * contrast, 0, 1)
+    
+    return list(pastel) + [1.0]
 
 def create_block(pos, color):
     half_extents = [BLOCK_X/2, BLOCK_Y/2, BLOCK_Z/2]
@@ -43,11 +64,21 @@ def create_block(pos, color):
                                   baseVisualShapeIndex=vis_shape, 
                                   basePosition=pos,
                                   baseOrientation=orn) # 회전 적용
-    pb.changeVisualShape(block_id, -1, 
-                         specularColor=[0, 0, 0], 
-                         rgbaColor=color)
-    pb.changeDynamics(block_id, -1, lateralFriction=0.65, restitution=0.02) # 마찰력, 탄성계수
-    return block_id
+    pb.changeVisualShape(
+        block_id, -1,
+        specularColor=[0.2, 0.2, 0.2],  # 반사 살짝 추가
+        rgbaColor=color
+)
+
+    pb.changeDynamics(
+        block_id, -1,
+        lateralFriction=0.7,
+        restitution=0.02,
+        rollingFriction=0.02,    # 추가
+        spinningFriction=0.02    # 추가
+)
+    
+    return block_id   #  이거 추가
 
 def render_camera_with_ranges(cam_pos, tgt_pos, fov, width=IMG_SIZE, height=IMG_SIZE):
     view_matrix = pb.computeViewMatrix(cameraEyePosition=cam_pos, cameraTargetPosition=tgt_pos, cameraUpVector=[0, 0, 1])
@@ -63,7 +94,7 @@ def render_camera_with_ranges(cam_pos, tgt_pos, fov, width=IMG_SIZE, height=IMG_
 def generate_structure_coords(structure_type):
     """구조별 좌표 생성 로직"""
     coords = []
-    margin = 0.015
+    margin = 0.01
     # 블록 배치 시 기준이 되는 단위 (블록 크기 + 간격)
     unit_w = BLOCK_X + margin
     unit_h = BLOCK_Z  # 높이는 층간 유격을 최소화해야 안정적임
@@ -71,7 +102,7 @@ def generate_structure_coords(structure_type):
     if structure_type == 'tower':
         h = np.random.randint(9, 16)
         curr_x, curr_y = 0, 0
-        drift_limit = 0.01
+        drift_limit = 0.015
         for z in range(h): 
             curr_x += np.random.uniform(-drift_limit, drift_limit)
             curr_y += np.random.uniform(-drift_limit, drift_limit)
@@ -98,8 +129,8 @@ def generate_structure_coords(structure_type):
             coords.append((shift_x, 0, z * unit_h + BLOCK_Z/2))
             
     elif structure_type == 'wall':
-        width = np.random.randint(4, 7)
-        height = np.random.randint(8, 15)
+        width = np.random.randint(5, 9)
+        height = np.random.randint(8, 16)
         for x in range(width):
             for z in range(height):
                 cx = x * unit_w - (width * unit_w / 2) + (unit_w / 2)
@@ -153,28 +184,40 @@ def generate_structure_coords(structure_type):
                         
                         # 상단 1x1 부분에만 추가적인 미세 흔들림 부여 (물리적 현실감)
                         if is_top_spire and H_total > 10:
-                            cx += np.random.uniform(-0.02, 0.02)
-                            cy += np.random.uniform(-0.02, 0.02)
+                            cx += np.random.uniform(-0.03, 0.03)
+                            cy += np.random.uniform(-0.03, 0.03)
 
                         coords.append((cx, cy, cz))
                 current_layer += 1
-                
-    elif structure_type == 'precarious_stair':
-        # 1. 아슬아슬한 계단 (층마다 블록 절반이 공중에 떠 있음)
-        h = np.random.randint(6, 14)
-        # 블록 너비의 40~45%만큼 옆으로 밀어서 배치 (50%가 넘으면 바로 추락)
-        shift_ratio = np.random.uniform(0.42, 0.46) 
-        for z in range(h):
-            cx = z * (BLOCK_X * shift_ratio)
-            coords.append((cx, 0, z * unit_h + BLOCK_Z/2))
 
     elif structure_type == 'zigzag_tower':
-        # 3. 지그재그 타워 (좌우로 번갈아가며 쏠리는 타워)
-        h = np.random.randint(8, 12)
-        zigzag_offset_x = BLOCK_X * 0.25 # 블록 너비의 15%씩 왔다갔다
+        h = np.random.randint(10, 15)
+
         for z in range(h):
-            cx = zigzag_offset_x if z % 2 == 0 else -zigzag_offset_x
+            #  0 ~ 30% 범위
+            offset = BLOCK_X * np.random.uniform(0.0, 0.3)
+
+            #  지그재그 방향 (좌우 번갈아)
+            cx = offset if z % 2 == 0 else -offset
+
             coords.append((cx, 0, z * unit_h + BLOCK_Z/2))
+            
+    elif structure_type == 'leaning_grid_tower':
+        grid_size = np.random.choice([2, 3]) 
+        height = np.random.randint(10, 16)
+        angle = np.random.uniform(0, 2 * np.pi) 
+        # 매 층마다 블록 너비의 7~12%씩 밀려나도록 설정 (매우 아슬아슬함)
+        lean_strength = np.random.uniform(BLOCK_X * 0.07, BLOCK_X * 0.12)
+        
+        for z in range(height):
+            lean_offset_x = z * lean_strength * np.cos(angle)
+            lean_offset_y = z * lean_strength * np.sin(angle)
+            for x in range(grid_size):
+                for y in range(grid_size):
+                    cx = (x - (grid_size - 1) / 2.0) * unit_w + lean_offset_x
+                    cy = (y - (grid_size - 1) / 2.0) * unit_w + lean_offset_y
+                    cz = z * unit_h + (BLOCK_Z / 2.0)
+                    coords.append((cx, cy, cz))
             
     else: # Default tower
         for z in range(6): 
@@ -269,15 +312,18 @@ def generate_sample(sample_idx):
     
     # 구조 생성
     st_types = [
-        'pyramid', 'tower', 'grid_tower', 'overhang', 'wall', 'spire',
-        'precarious_stair', 'zigzag_tower' 
+        'pyramid', 'tower', 'grid_tower', 'overhang', 'wall', 'spire', 'zigzag_tower', 'leaning_grid_tower'
     ]
-    chosen = np.random.choice(st_types)
+    probabilities = [0.05, 0.2, 0.1, 0.05, 0.2, 0.2, 0.15, 0.05]
+    chosen = np.random.choice(st_types, p=probabilities)
     positions = generate_structure_coords(chosen)
     meta = get_structure_metadata(positions)
 
     # 블록 배치
-    block_ids = [create_block(p, [np.random.rand() for _ in range(3)] + [1.0]) for p in positions]
+    block_ids = [
+    create_block(p, PASTEL_COLORS[np.random.randint(len(PASTEL_COLORS))])
+    for p in positions
+]
     for _ in range(30): pb.stepSimulation() # 안정화
 
     # 블록 배치 직후 실제 좌표 가져오기
@@ -303,7 +349,7 @@ def generate_sample(sample_idx):
     # Front View
     front_img = render_camera_with_ranges(
         cam_x_range=[2.0,2.5], cam_y_range=[-2.0, -2.5], 
-        cam_z_range=[2.5, 2.5],
+        cam_z_range=[3.0, 3.0],
         tgt_x_range=[-0.1, 0.1], tgt_y_range=[-0.1, 0.1], 
         tgt_z_range=[0.0, 0.4],
         fov_range=[75, 60] # 광각 화각
@@ -318,7 +364,7 @@ def generate_sample(sample_idx):
         initial_positions[bid] = np.array(pos)
     
     # 물리 시뮬레이션 (불안정성 점수 측정)
-    for _ in range(240 * 3): pb.stepSimulation()
+    for _ in range(240 * 4): pb.stepSimulation()
     
     is_unstable = 0
     max_dist = 0
