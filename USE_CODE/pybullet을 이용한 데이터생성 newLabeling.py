@@ -13,7 +13,7 @@ IMG_SIZE = 384
 SEED = 42
 np.random.seed(SEED)
 
-NUM_SAMPLES = 10  # 1차 목표를 위해 충분한 양 설정
+NUM_SAMPLES = 1000  # 1차 목표를 위해 충분한 양 설정
 OUTPUT_DIR = os.path.join(os.getcwd(), "newLabel_Dataset")
 BLOCK_X = 0.2    # 가로(x)
 BLOCK_Y = 0.2    # 세로(y)
@@ -204,7 +204,7 @@ def generate_structure_coords(structure_type):
             
     elif structure_type == 'leaning_grid_tower':
         grid_size = np.random.choice([2, 3]) 
-        height = np.random.randint(10, 16)
+        height = np.random.randint(10, 15)
         angle = np.random.uniform(0, 2 * np.pi) 
         # 매 층마다 블록 너비의 7~12%씩 밀려나도록 설정 (매우 아슬아슬함)
         lean_strength = np.random.uniform(BLOCK_X * 0.07, BLOCK_X * 0.12)
@@ -348,8 +348,8 @@ def generate_sample(sample_idx):
     
     # Front View
     front_img = render_camera_with_ranges(
-        cam_x_range=[2.0,2.5], cam_y_range=[-2.0, -2.5], 
-        cam_z_range=[3.0, 3.0],
+        cam_x_range=[-2.5,2.5], cam_y_range=[-2.0, -2.5], 
+        cam_z_range=[2.5, 2.5],
         tgt_x_range=[-0.1, 0.1], tgt_y_range=[-0.1, 0.1], 
         tgt_z_range=[0.0, 0.4],
         fov_range=[75, 60] # 광각 화각
@@ -446,10 +446,6 @@ if __name__ == "__main__":
     ordered_columns = [
         "sample_id",            # 1. 식별자
         "structure_type",       # 2. 구조 타입
-        "total_blocks",         # 3. 블록 총 개수
-        "max_height",           # 4. 최대 높이
-        "l0_bounding_area",     # 5. 0층 가두리 면적
-        "level_counts",          # 6. 층별 블록 분포
         "label"
     ]
 
