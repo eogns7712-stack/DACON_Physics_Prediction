@@ -1,6 +1,22 @@
-# 구조물 안정성 물리 추론 AI 경진대회 - 진행 기록
+# 구조물 안정성 물리 추론 AI 경진대회 - 실험 및 개선 기록 (Progress.md)
 
-## 실험 요약
+## 전체 실험 흐름 요약
+
+본 프로젝트는 다음과 같은 단계로 성능을 개선해 나갔다.
+
+1. 단일 이미지 → 멀티뷰(front + top) 구조로 전환
+2. ResNet → EfficientNet → ConvNeXt로 backbone 개선
+3. 생성 데이터(synthetic) 활용
+4. dev 데이터를 활용한 분포 적응 (domain adaptation)
+5. 데이터 증강 완화 + 해상도 증가 (224 → 384)
+6. 앙상블 및 확률 보정(temperature scaling)
+
+## 최종 성능
+
+- Best Experiment: **exp11**
+- Score: **LogLoss 0.02209**
+
+---
 
 | 실험 | 모델 | 방식 | LogLoss | Dacon 점수 |
 |------|------|------|-----------|---------------|
@@ -14,7 +30,7 @@
 | exp08 | convnext_small.fb_in22k_ft_in1k | exp07 + softmax + 대회제공 데이터 1000 + 생성데이터 1000 (총2000) | - | 0.9079523167 |
 | exp09 | convnext_small.fb_in22k_ft_in1k | exp07 + softmax + 데이터증강 강화 + 대회제공 데이터 1000 + epoch15 | - | 0.05762801 |
 | exp10 | convnext_small.fb_in22k_ft_in1k | exp09 + dev가중학습 + fold 성능기반 weighted ensemble | - | 0.0441534571 |
-| exp11 | convnext_small.fb_in22k_ft_in1k | exp10 + 데이터증강 완화 + 해상도 224 → 384 + dev 데이터 가중(WeightedRandomSampler) + 단일 확률 예측 + BCEWithLogitsLoss() | Val LogLoss: 0.000197  | 0.0220941904(현 최고점) |
+| ⭐exp11 | convnext_small.fb_in22k_ft_in1k | exp10 + 데이터증강 완화 + 해상도 224 → 384 + dev 데이터 가중(WeightedRandomSampler) + 단일 확률 예측 + BCEWithLogitsLoss() | Val LogLoss: 0.000197  | 0.0220941904(현 최고점) |
 | exp12 | convnext_small.fb_in22k_ft_in1k | exp11 + fusion 강화 (강한 HorizontalFlip, ShiftScaleRotate, RandomBrightnessContrast),HueSaturationValue, GaussNoise, CoarseDropout | Val LogLoss: 0.001995 | 미제출 |
 | exp13 | convnext_small.fb_in22k_ft_in1k | exp12 + Feature 정규화 후 fusion + Temperature Scaling | Val LogLoss: 0.001925 | 0.0270680363(감소) |
 | exp14 | convnext_small.fb_in22k_ft_in1k | DATASET : ( train1000 + dev 100*3 + gen 500*2) / 검증에 gen파일 포함 | Val LogLoss: 0.009124 | 미제출 |
@@ -28,36 +44,94 @@
 | exp22 | convnext_small.fb_in22k_ft_in1k | exp20 + 생성데이터TEST02 | Combined Score: 0.032593,poch 9/15 | 0.1393931947 |
 | exp23 | convnext_small.fb_in22k_ft_in1k | exp20 + 생성데이터TEST03 | Combined Score: 0.077580,Epoch 15/15 | 미제출 |
 
-
 ---
 
 ## 핵심 인사이트
 
-1. **Backbone이 가장 큰 영향**: ResNet → EfficientNet → ConvNeXt-Small, 단순 accuracy보다 feature 표현력이 중요
-2. **Augmentation 필수, 하지만 너무 강한Augmentation는 역효과**: 특히 HueSaturationValue(색상변화), GaussNoise(노이즈), CoarseDropout(일부 가리기)는 이미지 분류 기준으로는 좋은 세팅이지만, 물리 구조 판단 기준에서는 과함
-3. **이 문제는 이미지 분류가 아니라 “geometry 추론 문제**: 이미지 분류가 아니라 geometry 추론 문제, 중요한 정보:블록 위치, 층 구조, 중심 분포 / 덜 중요한 정보:색상, 질감, 조명 / weak augmentation+ high resolution가 더 높은성능
-4. **해상도(Resolution)가 backbone만큼 중요**: 224 → 384에서 성능 개선 경험 있음(블록 경계 / 층 구분 / 미세 간격 → 고해상도에서만 보임), ConvNeXt-Small + 224 < ConvNeXt-Small + 384
-5. **dev 데이터는 '학습 데이터'가 아니라 'test 분포 힌트'**: dev = test와 가장 유사, 효과 있었던 방식:WeightedRandomSampler, dev weight ↑ / dev = domain adaptation 역할
-6. **복잡한 구조보다 '안정적인 구조'가 더 좋은성능**: 복잡한 fusion → variance 증가 → test에서 불안정
-7. **이 구조에서 TTA는 '물리적으로 valid한 변환만' 사용해야 한다**: horizontal flip사용, rotation 사용시 중력 방향 깨짐 / TTA = 물리 법칙을 깨지 않는 범위에서만
-8. **Synthetic 데이터는 '양'보다 '분포 일치'가 중요**: 많은 gen 데이터 < test와 유사한 gen 데이터, 중요 요소: 카메라 각도, 블록 배치 패턴, 렌더링 스타일, 블록의 크기, 형태, 블럭의 무계, 마찰력, 반발계수 등 실험실 환경과 동일하게 세팅 불가
-9. **앙상블의 본질은 성능 향상이 아니라 분산 감소**: 앙상블 = 서로 다른 실수를 평균내는 것, 효과: prediction 안정화, LogLoss 감소
-10. **틀린 예측보다 '틀린 확신'이 훨씬 치명적**: BCEWithLogitsLoss(단일 확률), ensemble averaging, temperature scaling이 효과적 / 좋은 모델 = 맞추는 모델이 아니라 "확신을 적절히 조절하는 모델"
-11. **CV 성능 ≠ 실제 성능**: validation이 test 분포를 제대로 반영 못함 → dev 활용, augmentation 완화, 모델 단순화
-**최종 요약**
-이 문제는 CNN으로 물리를 푸는 문제가 아니라
-“구조 패턴 → 안정성”을 학습하는 geometry 기반 문제였고,
-성능은 모델 복잡도가 아니라
-"구조 정보 보존 + 분포 정렬 + 예측 안정성(LogLoss)"에서 결정되었다
+1. **Backbone이 가장 큰 영향**
 
+   * ResNet → EfficientNet → ConvNeXt
+   * 단순 정확도가 아니라 feature 표현력이 중요
 
+2. **Augmentation은 필요하지만 과하면 성능 하락**
+
+   * HSV, Noise, Dropout → 구조 정보 훼손
+   * weak augmentation이 더 효과적
+
+3. **이 문제는 이미지 분류가 아니라 구조 추론 문제**
+
+   * 중요한 정보: 블록 위치, 층 구조, 중심 분포
+   * 불필요한 정보: 색상, 질감, 조명
+
+4. **해상도는 매우 중요한 요소**
+
+   * 224 → 384에서 성능 크게 향상
+
+5. **dev 데이터는 test 분포의 힌트**
+
+   * dev를 학습에 활용 → domain adaptation 효과
+
+6. **복잡한 모델보다 안정적인 구조가 더 중요**
+
+   * 과도한 fusion → 오히려 성능 저하
+
+7. **TTA는 물리적으로 가능한 변환만 사용**
+
+   * horizontal flip ✔
+   * rotation ❌ (중력 방향 깨짐)
+
+8. **Synthetic 데이터는 양보다 분포가 중요**
+
+   * test와 유사한 데이터가 핵심
+
+9. **앙상블의 역할은 성능 향상이 아니라 안정화**
+
+   * prediction variance 감소 → LogLoss 개선
+
+10. **LogLoss에서는 '확신 조절'이 중요**
+
+* 틀린 예측보다 “틀린 확신”이 더 치명적
+
+11. **CV 성능 ≠ 실제 성능**
+
+* validation 설계가 매우 중요
+
+---
+
+## 핵심
+
+> 이 문제는 이미지 분류가 아니라, 구조를 이해하고 안정성을 추론하는 Geometry 기반 문제이다.
+
+---
+
+##  최종 결론
+
+이 문제는 CNN으로 물리를 직접 푸는 문제가 아니라,
+**구조 패턴을 학습하여 안정성을 추론하는 Geometry 기반 문제**였다.
+
+모델 성능은 다음 요소에 의해 결정되었다:
+
+* 구조 정보 보존
+* 데이터 분포 정렬 (domain adaptation)
+* 예측 안정성 (LogLoss 최적화)
+
+결국 성능의 핵심은
+**“모델 복잡도”가 아니라 “구조 이해 + 분포 적응 + 확률 안정화”였다.**
+
+---
 
 ## 프로젝트 구조
 
 ```
-dacon/
+DACON_Physics_Prediction/
 ├── PLAN.md                              # 계획서
 ├── Progress.md                          # 이 문서
+├── README.md
+├── images/                              # README에 링크된 이미지
+│   ├── front_example.png
+│   ├── top_example.png
+│   ├── model_overview.png
+│   ├── performance_curve.png
 ├── USE_CODE/                            # 사용한 코드
 │   ├── Create01  # 대회에서 제공하는 기본코드 ResNet50
 │   ├── Create02  # EfficientNet-B3, 데이터 3종 통합, Label smoothing
