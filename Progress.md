@@ -19,7 +19,7 @@
 | exp13 | convnext_small.fb_in22k_ft_in1k | exp12 + Feature 정규화 후 fusion + Temperature Scaling | 0.0270680363(감소) |
 | exp14 | convnext_small.fb_in22k_ft_in1k | exp11 + (DATA_SET : train1000 + dev 100*3 + gen 500 / 검증은 train+dev로만 220개 , 학습은 남은train+dev(880) +gen500) | 0.0254667531 |
 | exp15 | convnext_small.fb_in22k_ft_in1k | strong augmentation | 0.0476802059 |
-| exp16 | convnext_small.fb_in22k_ft_in1k | (train1000 + dev 100*3 + gen 500) / 
+| exp16 | convnext_small.fb_in22k_ft_in1k | (train1000 + dev 100*3 + gen 500)
 검증은 train+dev로만 220개 , 학습은 남은train+dev(880) +gen2000 | 0.0591196766 |
 | exp17 | convnext_small.fb_in22k_ft_in1k | exp11과 같은모델 사용 + 가장 상위fold 3개 모델만 사용 | 0.0282008872 |
 | exp18 | convnext_small.fb_in22k_ft_in1k | exp11과 같은모델 사용 + no_fold_weight | 0.0336164835 |
