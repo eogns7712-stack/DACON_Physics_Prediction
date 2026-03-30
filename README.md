@@ -90,7 +90,7 @@ PyTorch · ConvNeXt · Multi-View · PyBullet · Domain Adaptation
 
 ```text
 front.png ──▶ ConvNeXt ──┐
-                         ├── concat ──▶ FC ──▶ sigmoid
+                          ├── concat ──▶ FC ──▶ sigmoid
 top.png   ──▶ ConvNeXt ──┘
 ```
 
