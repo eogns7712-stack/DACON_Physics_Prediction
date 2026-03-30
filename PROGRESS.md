@@ -30,7 +30,7 @@
 | exp08 | convnext_small.fb_in22k_ft_in1k | exp07 + softmax + 대회제공 데이터 1000 + 생성데이터 1000 (총2000) | - | 0.9079523167 |
 | exp09 | convnext_small.fb_in22k_ft_in1k | exp07 + softmax + 데이터증강 강화 + 대회제공 데이터 1000 + epoch15 | - | 0.05762801 |
 | exp10 | convnext_small.fb_in22k_ft_in1k | exp09 + dev가중학습 + fold 성능기반 weighted ensemble | - | 0.0441534571 |
-| ⭐exp11 | convnext_small.fb_in22k_ft_in1k | exp10 + 데이터증강 완화 + 해상도 224 → 384 + dev 데이터 가중(WeightedRandomSampler) + 단일 확률 예측 + BCEWithLogitsLoss() | Val LogLoss: 0.000197  | 0.0220941904(현 최고점) |
+| ⭐exp11 | convnext_small.fb_in22k_ft_in1k | exp10 + 데이터증강 완화 + 해상도 224 → 384 + dev 데이터 가중(WeightedRandomSampler) + 단일 확률 예측 + BCEWithLogitsLoss() | Val LogLoss: 0.000197  | **0.0220941904(현 최고점)** |
 | exp12 | convnext_small.fb_in22k_ft_in1k | exp11 + fusion 강화 (강한 HorizontalFlip, ShiftScaleRotate, RandomBrightnessContrast),HueSaturationValue, GaussNoise, CoarseDropout | Val LogLoss: 0.001995 | 미제출 |
 | exp13 | convnext_small.fb_in22k_ft_in1k | exp12 + Feature 정규화 후 fusion + Temperature Scaling | Val LogLoss: 0.001925 | 0.0270680363(감소) |
 | exp14 | convnext_small.fb_in22k_ft_in1k | DATASET : ( train1000 + dev 100*3 + gen 500*2) / 검증에 gen파일 포함 | Val LogLoss: 0.009124 | 미제출 |
@@ -136,7 +136,7 @@ PyBullet을 활용하여 synthetic 데이터를 생성했지만,
 데이터의 양보다 **실제 환경과의 분포 일치**가 성능에 더 중요한 요소임을 확인하였다.
 
 ---
-## 핵심
+## 핵심 메세지
 
 > 이 문제는 이미지 분류가 아니라, 구조를 이해하고 안정성을 추론하는 Geometry 기반 문제이다.
 
