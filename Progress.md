@@ -16,8 +16,7 @@
 | exp10 | convnext_small.fb_in22k_ft_in1k | exp09 + dev가중학습 + fold 성능기반 weighted ensemble | 0.0441534571 |
 | exp11 | convnext_small.fb_in22k_ft_in1k | exp10 + 데이터증강 완화 + 해상도 224 → 384 + dev 데이터 가중(WeightedRandomSampler) + 단일 확률 예측 + BCEWithLogitsLoss() | 0.0220941904(현 최고점) |
 | exp12 | convnext_small.fb_in22k_ft_in1k | exp11 + fusion 강화 | 미제출 |
-| exp13 | convnext_small.fb_in22k_ft_in1k | exp12 + Feature 정규화 후 fusion + Temperature Scaling | 0.0270680363(감소)
- |
+| exp13 | convnext_small.fb_in22k_ft_in1k | exp12 + Feature 정규화 후 fusion + Temperature Scaling | 0.0270680363(감소) |
 | exp14 | convnext_small.fb_in22k_ft_in1k | exp11 + (DATA_SET : train1000 + dev 100*3 + gen 500 / 검증은 train+dev로만 220개 , 학습은 남은train+dev(880) +gen500) | 0.0254667531 |
 | exp15 | convnext_small.fb_in22k_ft_in1k | strong augmentation | 0.0476802059 |
 | exp16 | convnext_small.fb_in22k_ft_in1k | (train1000 + dev 100*3 + gen 500) / 
