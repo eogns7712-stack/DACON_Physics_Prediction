@@ -5,6 +5,10 @@
 ![Competition](https://img.shields.io/badge/DACON-Physics%20Reasoning-orange)
 ![Metric](https://img.shields.io/badge/Metric-LogLoss-purple)
 
+![model](images/model_overview.png)
+
+![performance](images/performance_curve.png)
+
 2D 이미지(front/top)만으로 구조물의 안정성(stable / unstable)을 예측하는
 **멀티뷰 기반 물리 추론 AI 프로젝트**입니다.
 
@@ -16,7 +20,7 @@ PyTorch · ConvNeXt · Multi-View · PyBullet · Domain Adaptation
 
 ---
 
-##  Problem Description
+## Problem Description
 
 본 프로젝트는 이미지로부터 물리적 상태를 추론하는 **Physics Reasoning 문제**입니다.
 
@@ -29,7 +33,7 @@ PyTorch · ConvNeXt · Multi-View · PyBullet · Domain Adaptation
 
 ---
 
-##  Label Definition
+## Label Definition
 
 샘플의 라벨은 물리 시뮬레이션 결과를 기반으로 정의됩니다.
 
@@ -47,25 +51,25 @@ PyTorch · ConvNeXt · Multi-View · PyBullet · Domain Adaptation
 
 ---
 
-##  Dataset & Evaluation Strategy
+## Dataset & Evaluation Strategy
 
 본 대회는 **정제된 환경 → 실제 환경 일반화 성능**을 평가하는 것을 목표로 합니다.
 
-###  Train Dataset
+### Train Dataset
 
 * 1,000 samples
 * 고정된 광원 및 카메라 환경 (실험실 환경)
 * 기본 물리 법칙 및 구조 패턴 학습
 
-###  Dev Dataset
+### Dev Dataset
 
 * 100 samples
 * 광원 및 카메라가 무작위로 변하는 환경 (test와 동일)
 * 실제 테스트 환경과 동일
 
- 모델의 **generalization 성능 평가 핵심 데이터**
+> 모델의 **generalization 성능 평가 핵심 데이터**
 
-###  Test Dataset
+### Test Dataset
 
 * 1,000 samples
 * dev와 동일한 환경
@@ -73,7 +77,7 @@ PyTorch · ConvNeXt · Multi-View · PyBullet · Domain Adaptation
 
 ---
 
-##  핵심 문제 정의
+## 핵심 문제 정의
 
 ```text
 "2D 이미지 → 구조 이해 → 물리적 안정성 추론"
@@ -93,8 +97,6 @@ top.png   ──▶ ConvNeXt ──┘
 * Feature concat 기반 fusion
 * BCEWithLogitsLoss (single logit)
 
-![model](images/model_overview.png)
-
 ---
 
 ## Input Example
@@ -103,16 +105,20 @@ top.png   ──▶ ConvNeXt ──┘
 | ![](images/front_example.png) | ![](images/top_example.png) |
 
 ## Key Challenge
-- Multi-view 정보를 이용한 구조 이해 필요
-- 색상보다 구조적 구조정보가 중요
-- train vs test 환경 차이 (domain gap)
-- boundary case 존재 → 단순 classification으로 해결 불가
+
+> This is not an image classification problem, but a geometry-based reasoning problem.
+> 이 문제는 단순한 이미지 분류 문제가 아니라, 구조를 이해하고 추론하는 Geometry 기반 문제이다.
+
+-  Multi-view 정보를 이용한 구조 이해 필요
+-  색상보다 구조적 정보가 중요
+-  train vs test 환경 차이 (domain gap)
+-  boundary case 존재 → 단순 classification으로 해결 불가
 
 ---
 
-- ## Experiments
-| Exp   | Model                 | Key Change                 |      Score |
-| ----- | --------------------- | -------------------------- | ---------: |
+## Experiments
+| Exp | Model | Key Change | Score |
+|-----|------|------------|------:|
 | exp01 | ResNet18              | single front               |     2.1468 |
 | exp02 | EfficientNet-B0       | multi-view                 |     0.6877 |
 | exp03 | EfficientNet-B0       | + synthetic data           |     0.4780 |
@@ -132,7 +138,7 @@ top.png   ──▶ ConvNeXt ──┘
 
 ---
 
-##  Key Insights
+## Key Insights
 
 * Backbone이 성능을 결정 (ResNet → EfficientNet → ConvNeXt)
 * Geometry 기반 문제 (색상보다 구조 중요)
@@ -143,14 +149,14 @@ top.png   ──▶ ConvNeXt ──┘
 
 ---
 
-## ⚙️ How to Run
+## How to Run
 
 ```bash
 python USE_CODE/Dacon_Create07_best_model.py
 ```
 ---
 
-##  What I Learned
+## What I Learned
 
 * 구조 보존이 모델 성능에 결정적
 * CV 성능 ≠ 실제 성능
@@ -178,5 +184,4 @@ python USE_CODE/Dacon_Create07_best_model.py
 
 ## 🇺🇸 Conclusion
 
-This project was not just an image classification task.
-It was a geometry-based reasoning problem where performance depended on preserving structural information, matching target distribution, and stabilizing predictions.
+This project was not just an image classification task, but a geometry-based reasoning problem where performance depended on preserving structural information, matching target distribution, and stabilizing predictions.
