@@ -50,7 +50,7 @@ class CFG:
 
     # Training
     EPOCHS = 20
-    BATCH_SIZE = 4
+    BATCH_SIZE = 8
     LEARNING_RATE = 2e-4
     WEIGHT_DECAY = 1e-4
     N_FOLDS = 5
