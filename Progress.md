@@ -15,8 +15,26 @@
 | exp09 | convnext_small.fb_in22k_ft_in1k | exp07 + softmax + 데이터증강 강화 + 대회제공 데이터 1000 + epoch15 | 0.05762801 |
 | exp10 | convnext_small.fb_in22k_ft_in1k | exp09 + dev가중학습 + fold 성능기반 weighted ensemble | 0.0441534571 |
 | exp11 | convnext_small.fb_in22k_ft_in1k | exp10 + 데이터증강 완화 + 해상도 224 → 384 + dev 데이터 가중(WeightedRandomSampler) + 단일 확률 예측 + BCEWithLogitsLoss() | 0.0220941904(현 최고점) |
-| exp12 | convnext_small.fb_in22k_ft_in1k | exp11 + fusion 강화 |  |
-| exp13 | convnext_small.fb_in22k_ft_in1k | exp12 + Feature 정규화 후 fusion + Temperature Scaling | |
+| exp12 | convnext_small.fb_in22k_ft_in1k | exp11 + fusion 강화 | 미제출 |
+| exp13 | convnext_small.fb_in22k_ft_in1k | exp12 + Feature 정규화 후 fusion + Temperature Scaling | 0.0270680363(감소)
+ |
+| exp14 | convnext_small.fb_in22k_ft_in1k | exp11 + (DATA_SET : train1000 + dev 100*3 + gen 500 / 검증은 train+dev로만 220개 , 학습은 남은train+dev(880) +gen500) | 0.0254667531 |
+| exp15 | convnext_small.fb_in22k_ft_in1k | strong augmentation | 0.0476802059 |
+| exp16 | convnext_small.fb_in22k_ft_in1k | (train1000 + dev 100*3 + gen 500) / 
+검증은 train+dev로만 220개 , 학습은 남은train+dev(880) +gen2000 | 0.0591196766 |
+| exp17 | convnext_small.fb_in22k_ft_in1k | exp11과 같은모델 사용 + 가장 상위fold 3개 모델만 사용 | 0.0282008872 |
+| exp18 | convnext_small.fb_in22k_ft_in1k | exp11과 같은모델 사용 + no_fold_weight | 0.0336164835 |
+| exp19 | convnext_small.fb_in22k_ft_in1k | exp11 + front/top 단순 concat을 concat + abs diff + product로 바꾸는 fusion 강화 | 0.028869975 |
+| exp20 | convnext_small.fb_in22k_ft_in1k | exp11 + 생성데이터TEST01 # best model 선정방식 변경 : combined_score = (train_loss * 0.15) + (val_log_loss * 0.85)으로 best model 선정
+검증셋 : (train + dev + gen)데이터 수의 20%만큼 dev+train에서 분리
+학습셋 : 검증셋에 사용되지않는 train데이터 + gen데이터 ( dev는 학습에 사용 x )
+이번 실험에서는 gen 1000개만 사용
+검증셋 : (1000 + 1000 + 100)의 20% 420개( dev100 + train 320 )
+학습셋 : gen 1000 + train 680 | 미제출 |
+| exp21 | convnext_small.fb_in22k_ft_in1k | exp20 + 생성데이터TEST02 | 0.1393931947 |
+| exp22 | convnext_small.fb_in22k_ft_in1k | exp20 + 생성데이터TEST03 | 미제출 |
+
+
 
 
 
@@ -27,11 +45,9 @@
 ## 핵심 인사이트
 
 1. **Backbone이 가장 큰 영향**: ResNet → EfficientNet → ConvNeXt-Small
-2. **강한 Augmentation 필수**: 도메인 갭(고정→무작위 환경) 대응에 효과적
+2. **Augmentation 필수, 하지만 너무 강한Augmentation는 역효과 **: 도메인 갭(고정→무작위 환경) 대응에 효과적
 3. **Multi-View는 단순 결합으로는 역효과**: shared backbone + concat은 오히려 성능 하락
-4. **Label Smoothing 효과적**: 경계 케이스에 대한 과도한 확신 방지
 5. **Overfitting 주의**: 데이터 1,000개로 적어서 정규화 필수
-7. **큰 모델/해상도가 항상 좋진 않음**: ConvNeXt-Base(0.1963), 384px(0.0622) 모두 Small 224보다 나쁨
 8. **다중 아키텍처 앙상블은 성능 차이가 크면 역효과**: EfficientNet(0.0767)을 섞으면 오히려 하락
 9. **듀얼 뷰(front+top)가 효과적**: side-by-side로 붙이면 단일 backbone으로 두 뷰 관계 학습 가능
 10. **Pseudo-Labeling으로 도메인 갭 해결**: test 데이터 847개를 가짜 라벨로 추가 → 1,100→1,947 (77% 증가)
