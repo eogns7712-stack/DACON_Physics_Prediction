@@ -12,8 +12,9 @@
 2D 이미지(front/top)만으로 구조물의 안정성(stable / unstable)을 예측하는
 **멀티뷰 기반 물리 추론 AI 프로젝트**입니다.
 
-** DACON 구조물 안정성 물리 추론 AI 경진대회**
-**Best Score: 0.02209 (LogLoss)**
+**DACON 구조물 안정성 물리 추론 AI 경진대회**  
+**Best Score: 0.02209 (LogLoss)**  
+**Rank 38 / 484 (Top 7.85%)**
 
 **Tech Stack**
 PyTorch · ConvNeXt · Multi-View · PyBullet · Domain Adaptation
@@ -146,6 +147,8 @@ top.png   ──▶ ConvNeXt ──┘
 * Resolution 384가 핵심
 * dev 데이터는 test proxy 역할
 * 앙상블은 분산 감소 역할
+* 블록은 정육면체가 아닌 **z축이 더 짧은 직육면체 구조** → 구조 해석에 직접적 영향
+* PyBullet 기반 synthetic 데이터는 환경을 완벽히 재현할 수 없음 → 데이터의 양보다 **분포 유사성**이 더 중요
 
 ---
 
