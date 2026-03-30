@@ -34,7 +34,7 @@
 ## 핵심 인사이트
 
 1. **Backbone이 가장 큰 영향**: ResNet → EfficientNet → ConvNeXt-Small, 단순 accuracy보다 feature 표현력이 중요
-2. **Augmentation 필수, 하지만 너무 강한Augmentation는 역효과 **: 특히 HueSaturationValue(색상변화), GaussNoise(노이즈), CoarseDropout(일부 가리기)는 이미지 분류 기준으로는 좋은 세팅이지만, 물리 구조 판단 기준에서는 과함
+2. **Augmentation 필수, 하지만 너무 강한Augmentation는 역효과**: 특히 HueSaturationValue(색상변화), GaussNoise(노이즈), CoarseDropout(일부 가리기)는 이미지 분류 기준으로는 좋은 세팅이지만, 물리 구조 판단 기준에서는 과함
 3. **이 문제는 이미지 분류가 아니라 “geometry 추론 문제**: 이미지 분류가 아니라 geometry 추론 문제, 중요한 정보:블록 위치, 층 구조, 중심 분포 / 덜 중요한 정보:색상, 질감, 조명 / weak augmentation+ high resolution가 더 높은성능
 4. **해상도(Resolution)가 backbone만큼 중요**: 224 → 384에서 성능 개선 경험 있음(블록 경계 / 층 구분 / 미세 간격 → 고해상도에서만 보임), ConvNeXt-Small + 224 < ConvNeXt-Small + 384
 5. **dev 데이터는 '학습 데이터'가 아니라 'test 분포 힌트'**: dev = test와 가장 유사, 효과 있었던 방식:WeightedRandomSampler, dev weight ↑ / dev = domain adaptation 역할
