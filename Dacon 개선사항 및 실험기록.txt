@@ -1,0 +1,62 @@
+colab에서 이미지 사이즈 384
+
+1순위 (무조건)
+fusion 개선 (diff + product)
+temperature scaling
+augmentation 강화
+2순위
+backbone 업그레이드
+pseudo labeling (video)
+3순위
+ensemble
+structure feature
+
+Multi-view Fusion 강화
+Backbone 업그레이드 + Pretrained
+Geometry-aware Augmentation
+Video → Pseudo Labeling
+Temperature Scaling
+Hard Example Mining
+TTA 강화 (flip, rotate, brightness, center crop)
+Ensemble 전략, 추천조합 : convnext_base / swin_base / efficientnet_b4
+Label Smoothing
+
+생성데이터 wall만 500개쯤 만들어서 학습시켜보기
+기록용 코드에 create8,9 요소추가
+---------------------------------------------------------------------------------------------------------------------------
+create8 : wall구조 판정 애매
+test 39, 161, 318, 351, 522
+
+create9 : create8보단 덜하지만 이것도 wall판정 애매
+test 176, *357*(0.4913), 699, 200
+
+**colab** create7
+Fold 0 | Train Loss: 0.002379 | Val Loss: 0.000496 | Val LogLoss: 0.000496 | LR: 0.00002000
+Fold 1 | Train Loss: 0.003025 | Val Loss: 0.001480 | Val LogLoss: 0.001480 | LR: 0.00005075
+Fold 2 | Train Loss: 0.002277 | Val Loss: 0.000650 | Val LogLoss: 0.000650 | LR: 0.00005075
+Fold 3 | Train Loss: 0.003297 | Val Loss: 0.004713 | Val LogLoss: 0.004713 | LR: 0.00013125
+Fold 4 | Train Loss: 0.001603 | Val Loss: 0.000197 | Val LogLoss: 0.000197 | LR: 0.00006975
+
+**kaggle** create8
+# front/top 단순 concat을 concat + abs diff + product로 바꾸는 fusion 강화
+# fold weighted ensemble ( 더 좋은 fold에게 검증시 가중치 적용 )
+Fold 0 | Train Loss: 0.011496 | Val Loss: 0.001995 | Val LogLoss: 0.001995 | LR: 0.00006975
+Fold 1 | Train Loss: 0.013579 | Val Loss: 0.006670 | Val LogLoss: 0.006670 | LR: 0.00009010
+Fold 2 | Train Loss: 0.052043 | Val Loss: 0.016441 | Val LogLoss: 0.016441 | LR: 0.00019140
+Fold 3 | Train Loss: 0.025191 | Val Loss: 0.050117 | Val LogLoss: 0.050117 | LR: 0.00013125
+Fold 4 | Train Loss: 0.006083 | Val Loss: 0.003849 | Val LogLoss: 0.003849 | LR: 0.00003392
+
+**colab** create9
+# feature 정규화 후 fusion
+# temperature scaling
+Fold 0 | Train Loss: 0.008680 | Val Loss: 0.003890 | Val LogLoss: 0.003890 | LR: 0.00005075
+Fold 1 | Train Loss: 0.005294 | Val Loss: 0.002489 | Val LogLoss: 0.002490 | LR: 0.00000317
+Fold 2 | Train Loss: 0.007110 | Val Loss: 0.002937 | Val LogLoss: 0.002937 | LR: 0.00000960
+Fold 3 | Train Loss: 0.022746 | Val Loss: 0.030575 | Val LogLoss: 0.030575 | LR: 0.00015025
+Fold 4 | Train Loss: 0.005030 | Val Loss: 0.001925 | Val LogLoss: 0.001925 | LR: 0.00000960
+
+**kaggle** create10 ( train1000 + dev 100*3 + gen 1000)
+Fold 0 | Train Loss: 0.018144 | Val Loss: 0.018976 | Val LogLoss: 0.018976 | LR: 0.00020000
+Fold 1 | Train Loss: 0.048663 | Val Loss: 0.055707 | Val LogLoss: 0.055707 | LR: 0.00010050
+Fold 2 | Train Loss: 0.024021 | Val Loss: 0.017404 | Val LogLoss: 0.017404 | LR: 0.00000587
+

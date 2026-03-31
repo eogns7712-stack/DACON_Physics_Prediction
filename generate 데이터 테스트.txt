@@ -1,0 +1,12 @@
+generate 데이터 테스트
+
+exp01 [ newLabel_Dataset_LATEST.zip ] ( 384 * 4 )
+# Early Stopping 제거
+# best model 선정방식 변경 : combined_score = (train_loss * 0.3) + (val_log_loss * 0.7)으로 best model 선정
+# 검증셋 : (train + dev + gen)데이터 수의 20%만큼 dev+train에서 분리
+# 학습셋 : 검증셋에 사용되지않는 train데이터 + gen데이터 ( dev는 학습에 사용 x )
+# 이번 실험에서는 gen 1000개만 사용
+# 검증셋 : (1000 + 1000 + 100)의 20% 420개( dev100 + train 320 )
+# 학습셋 : gen 1000 + train 680
+# EPOCHS = 20
+Fold 0 | Train: 0.109230 | Val: 0.147799 | Score: 0.136228 | LR: 0.00020000	Epoch 20/20	최저Val : 0.109085
